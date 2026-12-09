@@ -116,7 +116,7 @@ function inMill(s,i,p){return mills.some(m=>m.includes(i)&&m.every(j=>s.b[j]===p
 function legalMoves(s,p){const flying=count(s,p)===3,moves=[];s.b.forEach((v,i)=>{if(v!==p)return;(flying?s.b.map((x,j)=>x===0?j:-1).filter(j=>j>=0):adj[i].filter(j=>s.b[j]===0)).forEach(j=>moves.push([i,j]));});return moves;}
 function save(){undoStack.push(clone(state));if(undoStack.length>200)undoStack.shift();redoStack=[];updateButtons()}
 function updateButtons(){$('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length}
-function endTurn(next){state.turn=next;state.selected=-1;if(count(state,next)<3||legalMoves(state,next).length===0){state.winner=next===1?2:1;state.message=`Player ${state.winner} wins!`;}else state.message=`Player ${next}'s turn.`;}
+function endTurn(next){state.turn=next;state.selected=-1;const placementComplete=state.placed[0]===9&&state.placed[1]===9;if(placementComplete&&(count(state,next)<3||legalMoves(state,next).length===0)){state.winner=next===1?2:1;state.message=`Player ${state.winner} wins!`;}else state.message=`Player ${next}'s turn.`;}
 function afterAction(i){if(inMill(state,i,state.turn)){state.capture=true;state.message=`Mill! Player ${state.turn}, capture an opponent goti.`;}else endTurn(state.turn===1?2:1);}
 function clickPoint(i){
  if(state.winner||busy)return;
