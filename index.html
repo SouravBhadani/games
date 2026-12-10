@@ -120,11 +120,12 @@ function updateButtons(){$('undo').disabled=!undoStack.length;$('redo').disabled
 function endTurn(next){state.turn=next;state.selected=-1;const placementComplete=state.placed[0]===9&&state.placed[1]===9;if(placementComplete&&(count(state,next)<3||legalMoves(state,next).length===0)){state.winner=next===1?2:1;state.message=`Player ${state.winner} wins!`;}else state.message=`Player ${next}'s turn.`;}
 function afterAction(i){
  const player=state.turn, used=state.usedMills[player-1];
- const formed=mills.map((m,index)=>({m,index})).filter(({m,index})=>m.includes(i)&&m.every(j=>state.b[j]===player)&&!used.includes(index));
- // Remember every newly completed line, even when repeat mills are currently allowed.
- formed.forEach(({index})=>{if(!used.includes(index))used.push(index);});
+ const completed=mills.map((m,index)=>({m,index})).filter(({m})=>m.includes(i)&&m.every(j=>state.b[j]===player));
+ const freshMills=completed.filter(({index})=>!used.includes(index));
+ // Record newly completed lines so switching the rule on later still respects past mills.
+ freshMills.forEach(({index})=>used.push(index));
  const oneTime=$('millRule').value==='on';
- if(formed.length&&( !oneTime || formed.length>0 )){
+ if(oneTime?freshMills.length>0:completed.length>0){
    state.capture=true;state.message=`Mill! Player ${player}, capture an opponent goti.`;
  }else endTurn(player===1?2:1);
 }
