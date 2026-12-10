@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#30251c">
-<title>Game Center — Gaon Goti</title>
+<title>Center — Nine Men's Morris</title>
 <style>
 :root{--bg:#211b16;--panel:#30271f;--panel2:#3b3026;--ink:#f4e7d0;--muted:#c0ad91;--gold:#d7ad68;--board:#c9a875;--line:#68482e;--p1:#b84232;--p2:#285f9d}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#493625,#211b16 60%);color:var(--ink);font-family:Georgia,serif;min-height:100vh}
@@ -45,7 +45,7 @@ footer{text-align:center;color:#9e8a70;font:12px system-ui;padding:0 10px 24px}
 <body>
 <header>
   <div class="eyebrow">Game Center · A traditional Indian strategy game</div>
-  <h1>गाँव गोटी · Gaon Goti</h1>
+  <h1>Center</h1>
   <p>Nine Men's Morris · Two players · One board</p>
 </header>
 <main class="app">
@@ -85,6 +85,7 @@ footer{text-align:center;color:#9e8a70;font:12px system-ui;padding:0 10px 24px}
         <label>Player 1 colour<input id="color1" type="color" value="#b84232"></label>
         <label>Player 2 colour<input id="color2" type="color" value="#285f9d"></label>
         <label>Board theme<select id="theme"><option value="wood">Traditional wood</option><option value="green">Village green</option><option value="stone">Dark stone</option><option value="parchment">Parchment</option></select></label>
+        <label>One-time mill lines<select id="millRule"><option value="on" selected>ON · each player, each line once</option><option value="off">OFF · standard repeat mills</option></select></label>
         <label>Play mode<select id="mode"><option value="local">Two players · same phone</option><option value="computer">Play vs computer · Easy</option></select></label>
       </div>
       <p class="sub" style="margin:10px 0 0">Computer mode is a simple legal-move opponent. Local two-player mode is best for pass-and-play.</p>
@@ -101,7 +102,7 @@ footer{text-align:center;color:#9e8a70;font:12px system-ui;padding:0 10px 24px}
     </section>
   </aside>
 </main>
-<footer>Game Center · Gaon Goti · Works offline in your browser.</footer>
+<footer>Center · Nine Men's Morris · Works offline in your browser.</footer>
 <script>
 (() => {
 const coords=[[55,55],[300,55],[545,55],[545,300],[545,545],[300,545],[55,545],[55,300],[137,137],[300,137],[463,137],[463,300],[463,463],[300,463],[137,463],[137,300],[219,219],[300,219],[381,219],[381,300],[381,381],[300,381],[219,381],[219,300]];
@@ -109,7 +110,7 @@ const mills=[[0,1,2],[2,3,4],[4,5,6],[6,7,0],[8,9,10],[10,11,12],[12,13,14],[14,
 const adj=[[1,7],[0,2,9],[1,3],[2,4,11],[3,5],[4,6,13],[5,7],[6,0,15],[9,15],[8,10,1,17],[9,11],[10,12,3,19],[11,13],[12,14,5,21],[13,15],[14,8,7,23],[17,23],[16,18,9],[17,19],[18,20,11],[19,21],[20,22,13],[21,23],[22,16,15]];
 const $=id=>document.getElementById(id);
 let state,undoStack=[],redoStack=[],busy=false;
-function fresh(){return {b:Array(24).fill(0),placed:[0,0],turn:1,selected:-1,capture:false,winner:0,message:"Player 1: place a goti on an empty point."}}
+function fresh(){return {b:Array(24).fill(0),placed:[0,0],usedMills:[[],[]],turn:1,selected:-1,capture:false,winner:0,message:"Player 1: place a goti on an empty point."}}
 function clone(s){return JSON.parse(JSON.stringify(s))}
 function count(s,p){return s.b.filter(x=>x===p).length}
 function inMill(s,i,p){return mills.some(m=>m.includes(i)&&m.every(j=>s.b[j]===p))}
@@ -117,7 +118,16 @@ function legalMoves(s,p){const flying=count(s,p)===3,moves=[];s.b.forEach((v,i)=
 function save(){undoStack.push(clone(state));if(undoStack.length>200)undoStack.shift();redoStack=[];updateButtons()}
 function updateButtons(){$('undo').disabled=!undoStack.length;$('redo').disabled=!redoStack.length}
 function endTurn(next){state.turn=next;state.selected=-1;const placementComplete=state.placed[0]===9&&state.placed[1]===9;if(placementComplete&&(count(state,next)<3||legalMoves(state,next).length===0)){state.winner=next===1?2:1;state.message=`Player ${state.winner} wins!`;}else state.message=`Player ${next}'s turn.`;}
-function afterAction(i){if(inMill(state,i,state.turn)){state.capture=true;state.message=`Mill! Player ${state.turn}, capture an opponent goti.`;}else endTurn(state.turn===1?2:1);}
+function afterAction(i){
+ const player=state.turn, used=state.usedMills[player-1];
+ const formed=mills.map((m,index)=>({m,index})).filter(({m,index})=>m.includes(i)&&m.every(j=>state.b[j]===player)&&!used.includes(index));
+ // Remember every newly completed line, even when repeat mills are currently allowed.
+ formed.forEach(({index})=>{if(!used.includes(index))used.push(index);});
+ const oneTime=$('millRule').value==='on';
+ if(formed.length&&( !oneTime || formed.length>0 )){
+   state.capture=true;state.message=`Mill! Player ${player}, capture an opponent goti.`;
+ }else endTurn(player===1?2:1);
+}
 function clickPoint(i){
  if(state.winner||busy)return;
  if(state.capture){const enemy=state.turn===1?2:1;if(state.b[i]!==enemy)return;const enemyMillPieces=state.b.map((v,j)=>v===enemy&&inMill(state,j,enemy)?j:-1).filter(j=>j>=0);if(inMill(state,i,enemy)&&enemyMillPieces.length<count(state,enemy))return;save();state.b[i]=0;state.capture=false;if(state.placed[0]===9&&state.placed[1]===9&&count(state,enemy)<3){state.winner=state.turn;state.message=`Player ${state.turn} wins!`;}else endTurn(enemy);render();maybeComputer();return;}
