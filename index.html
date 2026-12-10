@@ -86,9 +86,10 @@ footer{text-align:center;color:#9e8a70;font:12px system-ui;padding:0 10px 24px}
         <label>Player 2 colour<input id="color2" type="color" value="#285f9d"></label>
         <label>Board theme<select id="theme"><option value="wood">Traditional wood</option><option value="green">Village green</option><option value="stone">Dark stone</option><option value="parchment">Parchment</option></select></label>
         <label>One-time mill lines<select id="millRule"><option value="on" selected>ON · each player, each line once</option><option value="off">OFF · standard repeat mills</option></select></label>
-        <label>Play mode<select id="mode"><option value="local">Two players · same phone</option><option value="computer">Play vs computer · Easy</option></select></label>
+        <label>Play mode<select id="mode"><option value="local">Two players · same phone</option><option value="computer">Play vs computer</option></select></label>
+        <label>Computer difficulty<select id="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">High</option></select></label>
       </div>
-      <p class="sub" style="margin:10px 0 0">Computer mode is a simple legal-move opponent. Local two-player mode is best for pass-and-play.</p>
+      <p class="sub" style="margin:10px 0 0">Choose Easy, Medium or High when playing against the computer. Local two-player mode is best for pass-and-play.</p>
     </section>
     <section class="card">
       <h2>How to play</h2>
@@ -146,11 +147,84 @@ function undo(){if(!undoStack.length)return;redoStack.push(clone(state));state=u
 function redo(){if(!redoStack.length)return;undoStack.push(clone(state));state=redoStack.pop();render();updateButtons();maybeComputer()}
 function restart(){state=fresh();undoStack=[];redoStack=[];render()}
 function hint(){if(state.winner)return;if(state.capture){$('status').textContent='Capture a piece that is not protected by a mill, if possible.';return;}if(state.placed[state.turn-1]<9){const i=state.b.findIndex(x=>x===0);$('status').textContent=`Try placing at point ${i+1}; look for a line of three.`;return;}const moves=legalMoves(state,state.turn);if(!moves.length)return;const [from,to]=moves.find(([a,b])=>{const test=clone(state);test.b[b]=test.b[a];test.b[a]=0;return inMill(test,b,state.turn)})||moves[0];state.selected=from;render();$('status').textContent=`Hint: move goti ${from+1} to point ${to+1}.`;}
+function lineWouldForm(board,i,p){return mills.some(m=>m.includes(i)&&m.filter(j=>board[j]===p).length===2&&m.some(j=>board[j]===0));}
+function millCreated(before,after,from,to,p){
+ const used=state.usedMills[p-1], formed=[];
+ mills.forEach((m,index)=>{if(m.includes(to)&&m.every(j=>after[j]===p)&&!used.includes(index))formed.push(index);});
+ return $('millRule').value==='on'?formed.length>0:inMill({b:after},to,p);
+}
+function evaluateBoard(board,p){
+ const enemy=p===1?2:1;
+ let score=(board.filter(x=>x===p).length-board.filter(x=>x===enemy).length)*115;
+ for(let i=0;i<24;i++){
+   if(board[i]===p){if(inMill({b:board},i,p))score+=9;if([1,3,5,7,9,11,13,15,17,19,21,23].includes(i))score+=2;}
+   if(board[i]===enemy&&inMill({b:board},i,enemy))score-=9;
+ }
+ mills.forEach(m=>{
+   const own=m.filter(i=>board[i]===p).length, opp=m.filter(i=>board[i]===enemy).length, empty=m.filter(i=>board[i]===0).length;
+   if(opp===0){if(own===2&&empty===1)score+=24;else if(own===1&&empty===2)score+=4;}
+   if(own===0){if(opp===2&&empty===1)score-=29;else if(opp===1&&empty===2)score-=3;}
+ });
+ const myMob=board.reduce((n,v,i)=>n+(v===p?adj[i].filter(j=>board[j]===0).length:0),0);
+ const opMob=board.reduce((n,v,i)=>n+(v===enemy?adj[i].filter(j=>board[j]===0).length:0),0);
+ score+=(myMob-opMob)*1.5;
+ return score;
+}
+function chooseComputerCapture(){
+ const enemy=1, targets=state.b.map((v,i)=>v===enemy?i:-1).filter(i=>i>=0);
+ const exposed=targets.filter(i=>!inMill(state,i,enemy));
+ const choices=exposed.length?exposed:targets;
+ // Prefer removing a piece that participates in the most opponent threats.
+ const target=choices.sort((a,b)=>{
+   const threat=i=>mills.filter(m=>m.includes(i)&&m.filter(j=>state.b[j]===enemy).length===2).length;
+   return threat(b)-threat(a);
+ })[0];
+ if(target!==undefined)clickPoint(target);
+}
+function chooseComputerMove(){
+ const p=2, difficulty=$('difficulty').value, placing=state.placed[1]<9;
+ const moves=placing?state.b.map((v,i)=>v===0?[-1,i]:null).filter(Boolean):legalMoves(state,p);
+ if(!moves.length)return null;
+ const scored=moves.map(([from,to])=>{
+   const board=state.b.slice();if(from>=0)board[from]=0;board[to]=p;
+   let score=evaluateBoard(board,p);
+   const formed=millCreated(state.b,board,from,to,p);
+   if(formed)score+=difficulty==='easy'?100:180;
+   // Easy keeps a little randomness; Medium and High prioritize tactical threats.
+   if(difficulty!=='easy'){
+     if(lineWouldForm(board,to,p))score+=difficulty==='hard'?18:10;
+     if(lineWouldForm(board,to,1))score+=difficulty==='hard'?26:17;
+   }
+   if(difficulty==='hard'){
+     // Look one reply ahead: penalize positions that let the human immediately make a mill.
+     let worst=0;
+     const replies=state.placed[0]<9?board.map((v,i)=>v===0?[-1,i]:null).filter(Boolean):legalMoves({b:board},1);
+     replies.forEach(([rf,rt])=>{
+       const next=board.slice();if(rf>=0)next[rf]=0;next[rt]=1;
+       let reply=evaluateBoard(next,p);
+       if(millCreated(board,next,rf,rt,1))reply-=85;
+       if(reply<worst)worst=reply;
+     });
+     score+=worst*.55;
+   }
+   if(difficulty==='easy')score+=Math.random()*30;
+   else score+=Math.random()*(difficulty==='medium'?2:.5);
+   return {from,to,score,formed};
+ });
+ scored.sort((a,b)=>b.score-a.score);
+ return scored[0];
+}
 function maybeComputer(){
- if($('mode').value!=='computer'||state.turn!==2||state.winner||state.capture||busy)return;busy=true;
- setTimeout(()=>{if(state.winner||state.turn!==2){busy=false;return;}busy=false;const p=2,empty=state.b.map((v,i)=>v===0?i:-1).filter(i=>i>=0);let move;
- if(state.placed[1]<9){const score=i=>{let t=clone(state);t.b[i]=2;let s=inMill(t,i,2)?100:0;let h=clone(state);h.b[i]=1;if(inMill(h,i,1))s+=60;s+=([9,11,13,15,17,19,21,23].includes(i)?3:0);return s+Math.random()};move=empty.sort((a,b)=>score(b)-score(a))[0];clickPoint(move);}
- else{const moves=legalMoves(state,2);const scored=moves.map(m=>{let t=clone(state);t.b[m[1]]=2;t.b[m[0]]=0;let score=inMill(t,m[1],2)?100:0;let opp=clone(t);opp.turn=1;if(legalMoves(opp,1).some(([a,b])=>{let z=clone(opp);z.b[b]=1;z.b[a]=0;return inMill(z,b,1)}))score-=2;return {m,score:score+Math.random()}});move=scored.sort((a,b)=>b.score-a.score)[0]?.m;if(move){state.selected=move[0];render();clickPoint(move[1]);}}
+ const mode=$('mode').value;
+ if(mode!=='computer'||state.turn!==2||state.winner||busy)return;
+ busy=true;
+ setTimeout(()=>{
+   if(state.winner||state.turn!==2){busy=false;return;}
+   busy=false;
+   if(state.capture){chooseComputerCapture();return;}
+   const move=chooseComputerMove();if(!move)return;
+   if(move.from>=0){state.selected=move.from;render();}
+   clickPoint(move.to);
  },450);
 }
 $('undo').onclick=undo;$('redo').onclick=redo;$('restart').onclick=restart;$('hint').onclick=hint;
