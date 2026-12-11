@@ -21,3 +21,9 @@ In the repository, open **Settings → Pages**. Under **Build and deployment**, 
 The site will be available at:
 
 https://souravbhadani.github.io/games/
+
+## Android app
+
+An Android wrapper for `index.html` is included in `app/`. Open this repository in Android Studio, select **Build > Build APK(s)** or run the `app` configuration on a device/emulator.
+
+The app loads the game entirely from local Android assets and does not require network access.
