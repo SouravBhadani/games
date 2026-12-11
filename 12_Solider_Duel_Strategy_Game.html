@@ -55,6 +55,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
  <h1>12 Soldiers Duel<small>The 12-goti jumping game</small></h1>
  <svg id="ill" viewBox="0 0 440 440" aria-hidden="true"></svg>
  <div class="card">
+  <label for="size" data-t="size"></label><select id="size"></select>
   <label for="mode" data-t="mode"></label><select id="mode"></select>
   <div id="sideBox"><label for="side" data-t="side"></label><select id="side"></select>
   <label for="diff" data-t="diff"></label><select id="diff"></select></div>
@@ -84,13 +85,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 "use strict";
 /* ---------- config & board engine (no DOM) ---------- */
 const CFG={size:5,diagonal:"alternate",captureTarget:6,maxMoves:180,first:0};
-const N=CFG.size*CFG.size;
-const INIT=[...Array(12).fill(0),null,...Array(12).fill(1)]; /* 0=Sher 1=Bakri null=empty */
-const adj=(()=>{const a=[],S=CFG.size;for(let i=0;i<N;i++){const r=i/S|0,c=i%S,l=[];
+let N,INIT,adj;
+function setSize(z){CFG.size=z;N=z*z;CFG.maxMoves=z===5?180:400;INIT=Array(N).fill(null);
+ if(z===5){for(let i=0;i<12;i++)INIT[i]=0;for(let i=13;i<25;i++)INIT[i]=1}else for(let i=0;i<4*z;i++){INIT[i]=0;INIT[N-1-i]=1}
+ const a=[];for(let i=0;i<N;i++){const r=i/z|0,c=i%z,l=[];
  for(const[dr,dc]of[[0,1],[1,0],[0,-1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){
   if(dr&&dc&&!(CFG.diagonal==="all"||(CFG.diagonal==="alternate"&&(r+c)%2===0)))continue;
-  const R=r+dr,C=c+dc;if(R<0||C<0||R>=S||C>=S)continue;l.push({to:R*S+C,k:dr+","+dc});}
- a.push(l);}return a;})();
+  const R=r+dr,C=c+dc;if(R<0||C<0||R>=z||C>=z)continue;l.push({to:R*z+C,k:dr+","+dc});}
+ a.push(l);}adj=a}
+setSize(5);
 const nb=(i,k)=>{const e=adj[i].find(x=>x.k===k);return e?e.to:-1};
 function gen(s,p=s.turn){const m=[],b=s.b,k=p===s.turn&&s.cont>=0?s.cont:-1;for(let i=0;i<N;i++){if(b[i]!==p||(k>=0&&i!==k))continue;
  for(const e of adj[i]){if(b[e.to]===null){if(k<0)m.push({f:i,t:e.to,c:-1});}
@@ -108,17 +111,17 @@ function mm(s,d,a,b){const r=result(s);if(r)return r.w===0?1e4+d:r.w===1?-1e4-d:
  else{v=Infinity;for(const m of ms){v=Math.min(v,mm(apply(s,m),d-1,a,b));b=Math.min(b,v);if(a>=b)break}}return v;}
 function pick(s,lvl,hist=[]){const ms=gen(s);if(!ms.length)return null;const key=x=>x.b.join()+x.turn+x.cont,seen={};for(const h of hist)seen[key(h)]=(seen[key(h)]||0)+1;const rep=m=>Math.min(3,seen[key(apply(s,m))]||0);
  if(lvl==="easy"){const c=ms.filter(m=>m.c>=0);if(c.length&&Math.random()<.7)return rnd(c);const f=ms.filter(m=>!rep(m));return rnd(f.length?f:ms)}
- const d=lvl==="medium"?2:5,noise=lvl==="medium"?3:.01;let best=null,bv=0;
+ const d=lvl==="medium"?2:(CFG.size>5?3:5),noise=lvl==="medium"?3:.01;let best=null,bv=0;
  for(const m of ms){let v=mm(apply(s,m),d-1,-Infinity,Infinity)+Math.random()*noise;if(s.turn===1)v=-v;v-=25*rep(m);if(best===null||v>bv){best=m;bv=v}}return best;}
 /* ---------- text ---------- */
 const T={en:{play:"Play game",how:"How to play",test:"Run self-test",mode:"Game mode",pvp:"Player vs Player",aim:"Player vs Computer",side:"You play as",diff:"Computer level",easy:"Easy",medium:"Medium",high:"High (minimax)",sher:"Sher (tiger)",bakri:"Bakri (goat)",n0:"Your name / Sher",n1:"Bakri player",c0:"Sher colour",c1:"Bakri colour",theme:"Board theme",snd:"Sound effects",anim:"Animations",undo:"Allow undo",newg:"New game",restart:"Restart",pause:"Pause",resume:"Resume",undoB:"Undo",exit:"Exit",close:"Back",turn:"Turn",caps:"Bakri captured",moves:"Moves",time:"Time",left:"Bakri left",sel:"Selected",none:"none",lvl:"Level",win:"wins!",draw:"Draw: move limit reached",paused:"Paused",bad:"Illegal move",same:"Both players need different colours",cmp:"Computer",again:"Play again",bw:"Bakri win: Sher has no moves",sw:"Sher wins: 6 Bakri captured",sw2:"Sher wins: Bakri cannot move",
  howT:"<p><b>Board.</b> 25 points in a 5×5 grid joined by lines. Diagonal lines exist only where drawn.</p><p><b>Start.</b> 12 Sher fill the top two rows and the left of the middle row; 12 Bakri fill the rest. The centre point is always empty. Sher moves first.</p><p><b>Moving.</b> Tap one of your pieces, then a green point. Pieces step one point along a line to an empty point.</p><p><b>Capturing.</b> A Sher may jump in a straight line over an adjacent Bakri to the empty point right behind it. The Bakri is removed. Only Sher can capture, and only one piece per jump.</p><p><b>Winning.</b> Sher wins by capturing 6 Bakri. Bakri wins when Sher has no legal move. If a side cannot move, it loses. After 180 moves the game is a draw.</p><p><b>Common mistakes.</b> Trying to jump two pieces, jumping onto an occupied point, or moving when it is not your turn.</p>"}};
-Object.assign(T.en,{sher:"Player 1 (moves first)",bakri:"Player 2",n0:"Your name / Player 1",n1:"Player 2 name",c0:"Player 1 colour",c1:"Player 2 colour",caps:"Goti captured",blk:"Opponent has no legal move",allc:"All opponent goti captured",howT:"<p><b>Board.</b> 25 points in a 5×5 grid joined by the drawn lines, including the diagonals.</p><p><b>Start.</b> Each player has 12 goti, each in their own colour. The centre point is always empty. Player 1 moves first.</p><p><b>Moving.</b> Tap one of your goti, then a green point. A goti steps one point along a line to an adjacent empty point.</p><p><b>Capturing.</b> Jump in a straight line over an adjacent opponent goti to the empty point right behind it. The jumped goti is removed. One goti per jump. Both players can capture.</p><p><b>Winning.</b> Capture all 12 of your opponent’s goti, or leave them with no legal move. After 180 moves the game is a draw.</p><p><b>Common mistakes.</b> Jumping two goti at once, landing on an occupied point, or jumping where no line is drawn.</p>"});T.en.chain="Keep jumping with the same goti";T.en.howT=T.en.howT.replace("One goti per jump. Both players can capture.","If the same goti can jump again, it must keep jumping until no jump is left, so one turn can capture several goti. Both players can capture.");Object.assign(T.en,{h1:"Tap one of your goti to start your move",h2:"Tap a green dot to move or jump",think:"Computer is thinking…",howT:"<p><b>Goal.</b> Capture all 12 of your opponent’s goti, or block them so they have no legal move.</p><p><b>Setup.</b> Each player has 12 goti in their own colour. Player 1 starts at the top and moves first. Player 2 starts at the bottom. The centre point is empty.</p><p><b>1. Move.</b> Tap one of your goti. Green dots show where it can go: one step along a line to an empty neighbouring point. Tap a green dot to move.</p><p><b>2. Capture.</b> If an opponent’s goti is next to yours and the point directly behind it, on the same line, is empty, you can jump over it. Tap the green dot beyond it. The jumped goti is removed.</p><p><b>3. Keep jumping.</b> If the same goti can jump again, it must. One turn can capture several goti, but you can’t switch to another goti mid-chain.</p><p><b>Lines.</b> Move and jump only along the drawn lines. Diagonal lines exist only where drawn.</p><p><b>Draw.</b> After 180 moves with no winner, the game is a draw.</p><p><b>Tips.</b> Keep your goti together so none can be jumped. Avoid leaving an empty point behind a goti that has an enemy next to it. Look for chain jumps. Start on Easy, then try Medium and High.</p>"});Object.assign(T.en,{hints:"Show possible moves (green dots)",hintsB:"Move hints",h3:"Tap the point to move or jump to"});const COLS=[["Red","","#d62828"],["Blue","","#1d5fd1"],["Green","","#2e9e44"],["Yellow","","#f2d230"],["Orange","","#f08a1c"],["Purple","","#7b3fb8"],["Black","","#1a1a1a"],["White","","#f5f5f0"],["Pink","","#ee7fb0"],["Golden","","#d4a017"]];
+Object.assign(T.en,{sher:"Player 1 (moves first)",bakri:"Player 2",n0:"Your name / Player 1",n1:"Player 2 name",c0:"Player 1 colour",c1:"Player 2 colour",caps:"Goti captured",blk:"Opponent has no legal move",allc:"All opponent goti captured",howT:"<p><b>Board.</b> 25 points in a 5×5 grid joined by the drawn lines, including the diagonals.</p><p><b>Start.</b> Each player has 12 goti, each in their own colour. The centre point is always empty. Player 1 moves first.</p><p><b>Moving.</b> Tap one of your goti, then a green point. A goti steps one point along a line to an adjacent empty point.</p><p><b>Capturing.</b> Jump in a straight line over an adjacent opponent goti to the empty point right behind it. The jumped goti is removed. One goti per jump. Both players can capture.</p><p><b>Winning.</b> Capture all 12 of your opponent’s goti, or leave them with no legal move. After 180 moves the game is a draw.</p><p><b>Common mistakes.</b> Jumping two goti at once, landing on an occupied point, or jumping where no line is drawn.</p>"});T.en.chain="Keep jumping with the same goti";T.en.howT=T.en.howT.replace("One goti per jump. Both players can capture.","If the same goti can jump again, it must keep jumping until no jump is left, so one turn can capture several goti. Both players can capture.");Object.assign(T.en,{h1:"Tap one of your goti to start your move",h2:"Tap a green dot to move or jump",think:"Computer is thinking…",howT:"<p><b>Goal.</b> Capture all 12 of your opponent’s goti, or block them so they have no legal move.</p><p><b>Setup.</b> Each player has 12 goti on the 5×5 board, or 36 on the 9×9 board, each in their own colour. Player 1 starts at the top and moves first. Player 2 starts at the bottom. The centre point is empty.</p><p><b>1. Move.</b> Tap one of your goti. Green dots show where it can go: one step along a line to an empty neighbouring point. Tap a green dot to move.</p><p><b>2. Capture.</b> If an opponent’s goti is next to yours and the point directly behind it, on the same line, is empty, you can jump over it. Tap the green dot beyond it. The jumped goti is removed.</p><p><b>3. Keep jumping.</b> If the same goti can jump again, it must. One turn can capture several goti, but you can’t switch to another goti mid-chain.</p><p><b>Lines.</b> Move and jump only along the drawn lines. Diagonal lines exist only where drawn.</p><p><b>Draw.</b> After 180 moves (400 on the 9×9 board) with no winner, the game is a draw.</p><p><b>Tips.</b> Keep your goti together so none can be jumped. Avoid leaving an empty point behind a goti that has an enemy next to it. Look for chain jumps. Start on Easy, then try Medium and High.</p>"});Object.assign(T.en,{hints:"Show possible moves (green dots)",hintsB:"Move hints",size:"Board size",h3:"Tap the point to move or jump to"});const COLS=[["Red","","#d62828"],["Blue","","#1d5fd1"],["Green","","#2e9e44"],["Yellow","","#f2d230"],["Orange","","#f08a1c"],["Purple","","#7b3fb8"],["Black","","#1a1a1a"],["White","","#f5f5f0"],["Pink","","#ee7fb0"],["Golden","","#d4a017"]];
 const THEMES=[["village","Traditional Village"],["wood","Wooden"],["royal","Royal"],["nature","Nature"],["marble","Marble"],["modern","Modern"],["festival","Festival"],["paper","Classic Paper"]];
 /* ---------- settings ---------- */
 const KEY="sherbakri.v1";
-let S={mode:"ai",side:0,diff:"medium",n0:"Player 1",n1:"Player 2",c0:0,c1:7,theme:"village",lang:"en",snd:true,anim:true,undo:true,hints:true};
-try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}S.lang="en";
+let S={mode:"ai",side:0,diff:"medium",n0:"Player 1",n1:"Player 2",c0:0,c1:7,theme:"village",lang:"en",snd:true,anim:true,undo:true,hints:true,size:5};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}S.lang="en";if(S.size!==9)S.size=5;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id),tx=k=>T[S.lang][k];
 let G=null,toastT=0;
@@ -132,7 +135,7 @@ function snd(k){if(!S.snd)return;try{AC=AC||new(window.AudioContext||window.webk
 function fill(id,opts,v){const e=$(id);e.innerHTML=opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("");e.value=v}
 function applyLang(){const t=T[S.lang];document.documentElement.lang=S.lang;
  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t[e.dataset.t]);
- fill("mode",[["pvp",t.pvp],["ai",t.aim]],S.mode);fill("side",[[0,t.sher],[1,t.bakri]],S.side);
+ fill("size",[[5,"5 × 5 · 12 goti each"],[9,"9 × 9 · 36 goti each"]],S.size);fill("mode",[["pvp",t.pvp],["ai",t.aim]],S.mode);fill("side",[[0,t.sher],[1,t.bakri]],S.side);
  fill("diff",[["easy",t.easy],["medium",t.medium],["high",t.high]],S.diff);
  const ci=COLS.map((c,i)=>[i,c[0]]);fill("c0",ci,S.c0);fill("c1",ci,S.c1);
  fill("theme",THEMES.map(x=>[x[0],x[1]]),S.theme);
@@ -141,7 +144,7 @@ function applyLang(){const t=T[S.lang];document.documentElement.lang=S.lang;
 function vis(){$("sideBox").classList.toggle("hide",S.mode!=="ai");$("n1Box").classList.toggle("hide",S.mode!=="pvp");
  document.body.classList.toggle("noanim",!S.anim);$("bw").dataset.bt=S.theme;$("bUn").classList.toggle("hide",!S.undo)}
 $("menu").addEventListener("change",e=>{const o={...S};
- const n={mode:$("mode").value,side:+$("side").value,diff:$("diff").value,n0:$("n0").value.trim()||"Player 1",n1:$("n1").value.trim()||"Player 2",c0:+$("c0").value,c1:+$("c1").value,theme:$("theme").value,snd:$("snd").checked,anim:$("anim").checked,undo:$("undo").checked,hints:$("hints").checked};
+ const n={mode:$("mode").value,side:+$("side").value,diff:$("diff").value,n0:$("n0").value.trim()||"Player 1",n1:$("n1").value.trim()||"Player 2",c0:+$("c0").value,c1:+$("c1").value,theme:$("theme").value,snd:$("snd").checked,anim:$("anim").checked,undo:$("undo").checked,hints:$("hints").checked,size:+$("size").value};
  if(n.c0===n.c1){toast(tx("same"));$("c0").value=S.c0;$("c1").value=S.c1;return}
  Object.assign(S,n);save();vis()});
 $("menu").addEventListener("input",e=>{if(e.target.type==="text"){S.n0=$("n0").value.trim()||"Player 1";S.n1=$("n1").value.trim()||"Player 2";save()}});
@@ -152,9 +155,9 @@ $("menu").addEventListener("input",e=>{if(e.target.type==="text"){S.n0=$("n0").v
 /* ---------- game ---------- */
 const nameOf=p=>S.mode==="pvp"?(p?S.n1:S.n0):(p===S.side?S.n0:tx("cmp"));
 const human=()=>S.mode==="pvp"||G.s.turn===S.side;
-function start(){if(G){clearTimeout(G.ai);clearInterval(G.tm)}
+function start(){setSize(S.size);if(G){clearTimeout(G.ai);clearInterval(G.tm)}
  G={s:newState(),sel:null,dests:[],hist:[],over:false,res:null,paused:false,el:0,id:Date.now(),flash:-1,last:-1,mvf:-1,trail:[],trailP:-1,cap:null,ai:0,tm:0};
- console.assert(G.s.b.length===25&&G.s.b.filter(x=>x===0).length===12&&G.s.b.filter(x=>x===1).length===12&&G.s.b[12]===null,"bad start board");
+ console.assert(G.s.b.length===N&&G.s.b.filter(x=>x===0).length===G.s.b.filter(x=>x===1).length&&G.s.b[(N-1)/2]===null,"bad start board");
  G.tm=setInterval(()=>{if(!G.paused&&!G.over){G.el++;info()}},1000);
  $("menu").classList.add("hide");$("howS").classList.add("hide");$("game").classList.remove("hide");$("pov").classList.add("hide");$("eov").classList.add("hide");vis();render();sched()}
 function leave(){if(G){clearTimeout(G.ai);clearInterval(G.tm);G=null}$("game").classList.add("hide");$("menu").classList.remove("hide")}
@@ -172,21 +175,21 @@ $("bsvg").addEventListener("click",e=>{const t=e.target.closest("[data-i]");if(!
  if(G.s.b[i]===G.s.turn){G.sel=i;G.dests=gen(G.s).filter(m=>m.f===i).map(m=>m.t);snd("sel")}
  else{if(G.sel!==null)toast(tx("bad"));G.sel=null;G.dests=[]}render()});
 const lum=h=>{const n=parseInt(h.slice(1),16);return(.3*(n>>16)+.59*(n>>8&255)+.11*(n&255))};
-function render(){const s=G.s,P=i=>[50+i%5*85,50+(i/5|0)*85],mvf=G.mvf;G.mvf=-1;
+function render(){const s=G.s,Z=CFG.size,ST=340/(Z-1),K=ST/85,P=i=>[50+i%Z*ST,50+(i/Z|0)*ST],mvf=G.mvf;G.mvf=-1;
  let h='<rect class="frame" x="5" y="5" width="430" height="430" rx="26"/><rect class="bd" x="25" y="25" width="390" height="390" rx="12"/>';
  for(let i=0;i<N;i++)for(const e of adj[i])if(e.to>i){const a=P(i),b=P(e.to);h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`}
- for(let i=0;i<N;i++){const p=P(i);h+=`<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="9"/>`}
- for(const i of S.hints?G.dests:[]){const p=P(i);h+=`<circle class="dst" cx="${p[0]}" cy="${p[1]}" r="15"/>`}
+ for(let i=0;i<N;i++){const p=P(i);h+=`<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="${9*K}"/>`}
+ for(const i of S.hints?G.dests:[]){const p=P(i);h+=`<circle class="dst" cx="${p[0]}" cy="${p[1]}" r="${15*K}"/>`}
  for(let i=0;i<N;i++){const v=s.b[i];if(v===null)continue;const p=P(i),col=COLS[v?S.c1:S.c0][2],tc=lum(col)>140?"#1a1a1a":"#fff";
-  h+=`<g class="pc${i===G.sel?" sel":""}${i===G.last&&mvf>=0?" mv":""}"${i===G.last&&mvf>=0?` style="transform:translate(${P(mvf)[0]-p[0]}px,${P(mvf)[1]-p[1]}px)"`:""}><circle cx="${p[0]}" cy="${p[1]}" r="28" fill="${col}"/><ellipse cx="${p[0]-8}" cy="${p[1]-11}" rx="13" ry="7" fill="#fff" opacity=".35"/><text x="${p[0]}" y="${p[1]+8}" text-anchor="middle" font-size="22" font-weight="800" fill="${tc}" font-family="Georgia,serif"></text></g>`}
- if(G.cap&&G.flash>=0&&S.anim){const p=P(G.flash);h+=`<circle class="gh" cx="${p[0]}" cy="${p[1]}" r="28" fill="${COLS[G.cap.p?S.c1:S.c0][2]}" stroke="#000" stroke-opacity=".6" stroke-width="3"/>`}G.cap=null;
- if(G.trail.length){const st=(c,w)=>`stroke:${c};stroke-width:${w}`,ln=(a,b,c,w)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" style="${st(c,w)};stroke-linecap:round"/>`;h+='<g class="arw" pointer-events="none">';
-  for(const m of G.trail){const a=P(m.f),b=P(m.t),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,vx=-uy,vy=ux,tip=[b[0]-ux*31,b[1]-uy*31],bs=[tip[0]-ux*20,tip[1]-uy*20],s0=[a[0]+ux*14,a[1]+uy*14],pg=`${tip[0]},${tip[1]} ${bs[0]+vx*13},${bs[1]+vy*13} ${bs[0]-vx*13},${bs[1]-vy*13}`;
-   h+=`<circle cx="${a[0]}" cy="${a[1]}" r="21" fill="none" stroke="#000" stroke-width="8" stroke-dasharray="6 5"/><circle cx="${a[0]}" cy="${a[1]}" r="21" fill="none" stroke="#ffb300" stroke-width="4" stroke-dasharray="6 5"/><circle cx="${b[0]}" cy="${b[1]}" r="35" fill="none" stroke="#000" stroke-width="9"/><circle cx="${b[0]}" cy="${b[1]}" r="35" fill="none" stroke="#ffb300" stroke-width="5"/>`+ln(s0,bs,"#000",12)+`<polygon points="${pg}" fill="#000" stroke="#000" stroke-width="6" stroke-linejoin="round"/>`+ln(s0,bs,"#ffb300",6)+`<polygon points="${pg}" fill="#ffb300"/>`;
-   if(m.c>=0){const c=P(m.c);h+=ln([c[0]-16,c[1]-16],[c[0]+16,c[1]+16],"#000",11)+ln([c[0]+16,c[1]-16],[c[0]-16,c[1]+16],"#000",11)+ln([c[0]-16,c[1]-16],[c[0]+16,c[1]+16],"#ff2d2d",6)+ln([c[0]+16,c[1]-16],[c[0]-16,c[1]+16],"#ff2d2d",6)}}
+  h+=`<g class="pc${i===G.sel?" sel":""}${i===G.last&&mvf>=0?" mv":""}"${i===G.last&&mvf>=0?` style="transform:translate(${P(mvf)[0]-p[0]}px,${P(mvf)[1]-p[1]}px)"`:""}><circle cx="${p[0]}" cy="${p[1]}" r="${28*K}" fill="${col}"/><ellipse cx="${p[0]-8*K}" cy="${p[1]-11*K}" rx="${13*K}" ry="${7*K}" fill="#fff" opacity=".35"/><text x="${p[0]}" y="${p[1]+8}" text-anchor="middle" font-size="22" font-weight="800" fill="${tc}" font-family="Georgia,serif"></text></g>`}
+ if(G.cap&&G.flash>=0&&S.anim){const p=P(G.flash);h+=`<circle class="gh" cx="${p[0]}" cy="${p[1]}" r="${28*K}" fill="${COLS[G.cap.p?S.c1:S.c0][2]}" stroke="#000" stroke-opacity=".6" stroke-width="3"/>`}G.cap=null;
+ if(G.trail.length){const kw=Math.max(.55,K),st=(c,w)=>`stroke:${c};stroke-width:${w*kw}`,ln=(a,b,c,w)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" style="${st(c,w)};stroke-linecap:round"/>`;h+='<g class="arw" pointer-events="none">';
+  for(const m of G.trail){const a=P(m.f),b=P(m.t),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,vx=-uy,vy=ux,tip=[b[0]-ux*31*K,b[1]-uy*31*K],bs=[tip[0]-ux*20*K,tip[1]-uy*20*K],s0=[a[0]+ux*14*K,a[1]+uy*14*K],pg=`${tip[0]},${tip[1]} ${bs[0]+vx*13*K},${bs[1]+vy*13*K} ${bs[0]-vx*13*K},${bs[1]-vy*13*K}`,r1=21*K,r2=35*K;
+   h+=`<circle cx="${a[0]}" cy="${a[1]}" r="${r1}" fill="none" stroke="#000" stroke-width="${8*kw}" stroke-dasharray="6 5"/><circle cx="${a[0]}" cy="${a[1]}" r="${r1}" fill="none" stroke="#ffb300" stroke-width="${4*kw}" stroke-dasharray="6 5"/><circle cx="${b[0]}" cy="${b[1]}" r="${r2}" fill="none" stroke="#000" stroke-width="${9*kw}"/><circle cx="${b[0]}" cy="${b[1]}" r="${r2}" fill="none" stroke="#ffb300" stroke-width="${5*kw}"/>`+ln(s0,bs,"#000",12)+`<polygon points="${pg}" fill="#000" stroke="#000" stroke-width="${6*kw}" stroke-linejoin="round"/>`+ln(s0,bs,"#ffb300",6)+`<polygon points="${pg}" fill="#ffb300"/>`;
+   if(m.c>=0){const c=P(m.c),o=16*K;h+=ln([c[0]-o,c[1]-o],[c[0]+o,c[1]+o],"#000",11)+ln([c[0]+o,c[1]-o],[c[0]-o,c[1]+o],"#000",11)+ln([c[0]-o,c[1]-o],[c[0]+o,c[1]+o],"#ff2d2d",6)+ln([c[0]+o,c[1]-o],[c[0]-o,c[1]+o],"#ff2d2d",6)}}
   h+='</g>'}
- if(G.flash>=0){const p=P(G.flash);h+=`<circle class="burst" cx="${p[0]}" cy="${p[1]}" r="20"/>`;G.flash=-1}
- for(let i=0;i<N;i++){const p=P(i);h+=`<circle data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="40" fill="transparent" style="cursor:pointer"/>`}
+ if(G.flash>=0){const p=P(G.flash);h+=`<circle class="burst" cx="${p[0]}" cy="${p[1]}" r="${20*K}"/>`;G.flash=-1}
+ for(let i=0;i<N;i++){const p=P(i);h+=`<circle data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="${ST*.47}" fill="transparent" style="cursor:pointer"/>`}
  $("bsvg").innerHTML=h;{const el=$("bsvg").querySelector&&$("bsvg").querySelector(".mv");if(el){void el.getBoundingClientRect();el.style.transition="transform .75s ease-in-out";el.style.transform="translate(0px,0px)"}}info();$("bHi").textContent=tx("hintsB")+": "+(S.hints?"On":"Off");$("hint").textContent=G.over||G.paused?"":!human()?tx("think"):G.s.cont>=0?tx("chain"):G.sel!==null?tx(S.hints?"h2":"h3"):tx("h1");
  const pv=$("pov");pv.classList.toggle("hide",!G.paused||G.over);pv.textContent=tx("paused");
  $("bPa").textContent=tx(G.paused?"resume":"pause");
@@ -196,13 +199,14 @@ function render(){const s=G.s,P=i=>[50+i%5*85,50+(i/5|0)*85],mvf=G.mvf;G.mvf=-1;
 function info(){const s=G.s,mm_=String(G.el/60|0).padStart(2,"0")+":"+String(G.el%60).padStart(2,"0");
  const sd=p=>`<span class="dot" style="background:${COLS[p?S.c1:S.c0][2]}"></span>${nameOf(p)}`;
  $("turn").innerHTML=G.over?(G.res.w<0?tx("draw"):nameOf(G.res.w)+" "+tx("win")):sd(s.turn)+" ◀";
- $("info").innerHTML=`<div>${sd(0)}: ${s.b.filter(x=>x===0).length}</div><div>${sd(1)}: ${s.b.filter(x=>x===1).length}</div><div>${tx("moves")}: ${s.moves}</div><div>${tx("caps")}: ${s.caps}</div><div>${tx("time")}: ${mm_}</div><div>${tx("sel")}: ${G.sel===null?tx("none"):`${(G.sel/5|0)+1},${G.sel%5+1}`}</div>`+(S.mode==="ai"?`<div>${tx("lvl")}: ${tx(S.diff)}</div>`:"")}
+ $("info").innerHTML=`<div>${sd(0)}: ${s.b.filter(x=>x===0).length}</div><div>${sd(1)}: ${s.b.filter(x=>x===1).length}</div><div>${tx("moves")}: ${s.moves}</div><div>${tx("caps")}: ${s.caps}</div><div>${tx("time")}: ${mm_}</div><div>${tx("sel")}: ${G.sel===null?tx("none"):`${(G.sel/CFG.size|0)+1},${G.sel%CFG.size+1}`}</div>`+(S.mode==="ai"?`<div>${tx("lvl")}: ${tx(S.diff)}</div>`:"")}
 $("play").onclick=()=>{snd("clk");start()};$("bRe").onclick=()=>{snd("clk");start()};
 $("bNew").onclick=$("bEx").onclick=()=>{snd("clk");leave()};
 $("bPa").onclick=()=>{if(G.over)return;G.paused=!G.paused;snd("clk");render()};$("bUn").onclick=()=>{snd("clk");undo()};$("bHi").onclick=()=>{S.hints=!S.hints;save();$("hints").checked=S.hints;render()};
 $("howB").onclick=()=>{$("menu").classList.add("hide");$("howS").classList.remove("hide")};$("howX").onclick=()=>{$("howS").classList.add("hide");$("menu").classList.remove("hide")};
 /* ---------- self-tests ---------- */
-function runTests(){const R=[],t=(n,f)=>{let ok=false;try{ok=!!f()}catch(e){}R.push([n,ok])};
+function runTests(){const z0=CFG.size;setSize(5);try{return runTests0()}finally{setSize(z0)}}
+function runTests0(){const R=[],t=(n,f)=>{let ok=false;try{ok=!!f()}catch(e){}R.push([n,ok])};
  const E=()=>Array(25).fill(null),st=(b,turn=0)=>({b,turn,caps:0,moves:0});
  t("initial: 25 points, 12 Sher, 12 Bakri, centre empty",()=>INIT.length===25&&INIT.filter(x=>x===0).length===12&&INIT.filter(x=>x===1).length===12&&INIT[12]===null);
  t("adjacency: corner 3, edge 3, centre 8",()=>adj[0].length===3&&adj[1].length===3&&adj[12].length===8);
@@ -218,6 +222,11 @@ function runTests(){const R=[],t=(n,f)=>{let ok=false;try{ok=!!f()}catch(e){}R.p
  t("Sher without moves = Bakri wins",()=>{const b=E();b[0]=0;[1,5,6,2,10,12].forEach(i=>b[i]=1);return result(st(b)).w===1});
  t("move limit = draw",()=>{const s=newState();s.moves=180;return result(s).w===-1});
  for(const lvl of["easy","medium","high"])for(const side of[0,1])t(`AI ${lvl} plays legal moves as ${side?"Bakri":"Sher"}`,()=>{let s=newState();for(let k=0;k<10&&!result(s);k++){const ms=gen(s);const m=s.turn===side?pick(s,lvl):rnd(ms);if(!ms.some(x=>x.f===m.f&&x.t===m.t&&x.c===m.c))return false;s=apply(s,m)}return true});
+ setSize(9);
+ t("9x9: 81 points, 36 goti each, centre empty",()=>N===81&&INIT.filter(x=>x===0).length===36&&INIT.filter(x=>x===1).length===36&&INIT[40]===null&&adj[40].length===8&&adj[0].length===3);
+ t("9x9: opening moves exist, no captures",()=>{const g=gen(newState());return g.length>0&&g.every(m=>m.c<0)});
+ t("9x9: capture and chain work",()=>{const b=Array(81).fill(null);b[0]=0;b[1]=1;b[3]=1;b[80]=1;const s=apply({b,turn:0,caps:0,moves:0,cont:-1},{f:0,t:2,c:1});return s.turn===0&&s.cont===2&&gen(s)[0].t===4});
+ for(const lvl of["easy","medium","high"])t(`9x9: AI ${lvl} plays legal moves`,()=>{let s=newState();for(let k=0;k<8&&!result(s);k++){const ms=gen(s),m=s.turn?pick(s,lvl):rnd(ms);if(!ms.some(x=>x.f===m.f&&x.t===m.t&&x.c===m.c))return false;s=apply(s,m)}return true});
  return R}
 $("testB").onclick=()=>{const R=runTests(),ok=R.filter(r=>r[1]).length;console.log(`self-test ${ok}/${R.length}`);
  const o=$("testOut");o.classList.remove("hide");o.innerHTML=`<b>${ok}/${R.length}</b><br>`+R.map(r=>(r[1]?"✓ ":"✗ ")+r[0]).join("<br>")};
