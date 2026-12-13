@@ -1,23 +1,27 @@
-# Game Center
+# SKYR Game Center
 
-A small collection-ready home for browser games. The first game is **Gaon Goti** (Nine Men's Morris), a traditional two-player strategy game.
+A collection of browser-based strategy games.
 
-## Play
-
-Open the site through GitHub Pages once it is enabled, or open [index.html](./index.html) directly in a modern browser. The game is self-contained and works offline after loading.
-
-## Features
-
-- Responsive board for phones and desktops
-- Local two-player mode and a simple computer opponent
-- Undo, redo, restart and move hints
-- Custom piece colours and board themes
-- No dependencies or build step
-
-## Publish with GitHub Pages
-
-In the repository, open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, select **main** and **/(root)**, then save.
-
-The site will be available at:
+## Published website
 
 https://souravbhadani.github.io/games/
+
+## Source and deployment
+
+The source remains in this public repository because GitHub Pages on GitHub Free
+requires a public repository. The Pages deployment workflow builds a separate
+`dist/` artifact and minifies HTML, inline CSS, and inline JavaScript before
+publishing. The original source remains available in the repository history;
+minification is a deterrent to casual copying, not encryption or complete
+source-code protection.
+
+## Copyright
+
+Copyright (c) 2026 Sourav Bhadani. All rights reserved. See [LICENSE](./LICENSE).
+The public website is provided for personal gameplay; source code and original
+designs may not be copied or redistributed without written permission.
+
+## Deployment setup (one-time)
+
+In **Settings → Pages → Build and deployment → Source**, select **GitHub Actions**.
+After that, pushes to `main` automatically build and deploy the minified site.
