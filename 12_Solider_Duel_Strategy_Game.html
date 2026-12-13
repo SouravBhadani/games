@@ -235,4 +235,4 @@ function runTests0(){const R=[],t=(n,f)=>{let ok=false;try{ok=!!f()}catch(e){}R.
 $("testB").onclick=()=>{const R=runTests(),ok=R.filter(r=>r[1]).length;console.log(`self-test ${ok}/${R.length}`);
  const o=$("testOut");o.classList.remove("hide");o.innerHTML=`<b>${ok}/${R.length}</b><br>`+R.map(r=>(r[1]?"✓ ":"✗ ")+r[0]).join("<br>")};
 applyLang();
-</script></body></html>
+</script><footer style="max-width:900px;margin:18px auto 30px;padding:16px;text-align:center;font:14px system-ui;color:var(--fg)"><a href="index.html">Game Center home</a> · <a href="guides.html">Game guides</a> · <a href="about.html">About</a> · <a href="privacy-policy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></footer></body></html>
