@@ -1,0 +1,78 @@
+name: Build and deploy protected Game Center
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare clean deployment directory
+        run: |
+          rm -rf dist
+          mkdir -p dist
+
+      - name: Minify HTML, inline CSS and JavaScript
+        run: |
+          npx --yes html-minifier-terser@7.2.0 \
+            --input-dir . \
+            --output-dir dist \
+            --file-ext html \
+            --collapse-whitespace \
+            --remove-comments \
+            --minify-css \
+            --minify-js
+
+      - name: Copy static root files
+        run: |
+          find . -maxdepth 1 -type f ! -name '*.html' ! -name 'README.md' ! -name 'LICENSE' -exec cp {} dist/ \;
+          touch dist/.nojekyll
+
+      - name: Verify required pages and game links
+        run: |
+          test -s dist/index.html
+          test -s dist/12_Solider_Duel_Strategy_Game.html
+          test -s dist/privacy-policy.html
+          test -s dist/terms.html
+          test -s dist/contact.html
+          grep -q '12_Solider_Duel_Strategy_Game.html' dist/guides.html
+          grep -q 'adsbygoogle.js' dist/index.html
+          grep -q 'adsbygoogle.js' dist/12_Solider_Duel_Strategy_Game.html
+          if grep -R -E '\.map(["?]|$)' dist --include='*.js' --include='*.html'; then
+            echo "Unexpected source map reference found"
+            exit 1
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload deployment artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
