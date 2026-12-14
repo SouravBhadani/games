@@ -57,6 +57,13 @@ jobs:
           test -s dist/privacy-policy.html
           test -s dist/terms.html
           test -s dist/contact.html
+          test -s dist/robots.txt
+          test -s dist/sitemap.xml
+          test -s dist/center-strategy-guide.html
+          test -s dist/12-soldiers-duel-guide.html
+          grep -q 'google.com, pub-8111639853717428' dist/ads.txt
+          grep -q 'center-strategy-guide.html' dist/guides.html
+          grep -q '12-soldiers-duel-guide.html' dist/guides.html
           grep -q '12_Solider_Duel_Strategy_Game.html' dist/guides.html
           grep -q 'adsbygoogle.js' dist/index.html
           grep -q 'adsbygoogle.js' dist/12_Solider_Duel_Strategy_Game.html
