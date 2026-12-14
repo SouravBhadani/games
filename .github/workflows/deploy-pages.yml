@@ -64,6 +64,7 @@ jobs:
           grep -q 'google.com, pub-8111639853717428' dist/ads.txt
           grep -q 'center-strategy-guide.html' dist/guides.html
           grep -q '12-soldiers-duel-guide.html' dist/guides.html
+          grep -q 'id="game-selection-guide"' dist/index.html
           grep -q 'soldiersduet.games.skyr.space' dist/guides.html
           grep -q 'adsbygoogle.js' dist/index.html
           grep -q 'adsbygoogle.js' dist/12_Solider_Duel_Strategy_Game.html
