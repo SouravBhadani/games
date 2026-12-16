@@ -56,6 +56,11 @@ jobs:
           test -s dist/12_Solider_Duel_Strategy_Game.html
           test -s dist/privacy-policy.html
           test -s dist/terms.html
+          test -s dist/privacy-center.html
+          test -s dist/privacy-soldiers-duel.html
+          test -s dist/terms-center.html
+          test -s dist/terms-soldiers-duel.html
+          test -s dist/terms-island-settlers.html
           test -s dist/contact.html
           test -s dist/robots.txt
           test -s dist/sitemap.xml
@@ -65,6 +70,8 @@ jobs:
           grep -q 'center-strategy-guide.html' dist/guides.html
           grep -q '12-soldiers-duel-guide.html' dist/guides.html
           grep -q 'id="game-selection-guide"' dist/index.html
+          grep -q 'privacy-center.html' dist/index.html
+          grep -q 'privacy-soldiers-duel.html' dist/index.html
           grep -q 'soldiers-duel.games.skyr.space' dist/guides.html
           grep -q 'adsbygoogle.js' dist/index.html
           grep -q 'data-ad-slot="4574739941"' dist/index.html
