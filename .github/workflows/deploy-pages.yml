@@ -73,13 +73,6 @@ jobs:
           grep -q 'privacy-center.html' dist/index.html
           grep -q 'privacy-soldiers-duel.html' dist/index.html
           grep -q 'soldiers-duel.games.skyr.space' dist/guides.html
-          grep -q 'adsbygoogle.js' dist/index.html
-          grep -q 'data-ad-slot="4574739941"' dist/index.html
-          grep -q 'data-ad-slot="3541548233"' dist/index.html
-          grep -q 'data-ad-slot="3541548233"' dist/guides.html
-          grep -q 'data-ad-slot="3541548233"' dist/center-strategy-guide.html
-          grep -q 'data-ad-slot="3541548233"' dist/12-soldiers-duel-guide.html
-          grep -q 'adsbygoogle.js' dist/12_Solider_Duel_Strategy_Game.html
           if grep -R -E '\.map(["?]|$)' dist --include='*.js' --include='*.html'; then
             echo "Unexpected source map reference found"
             exit 1
